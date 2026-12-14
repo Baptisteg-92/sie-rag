@@ -641,7 +641,13 @@ def test_tri_ia_remonte_les_passages_notes_et_respecte_les_garde_fous(moteur):
     faux = FauxTrieur(mot=f"Affaire : {cible}")
     avec = Recherche(moteur.entrepot, moteur.encodeur, ReclasseurIA(faux, moteur.journal))
     res = avec.chercher(requete, filtre, k=8)
-    assert res[0].affaire == cible and res[0].scores["tri_ia"] == 3      # le nom de l'affaire, vu par l'IA, décide
+    # le nom de l'affaire, vu par l'IA, décide : le premier passage est noté 3, et tous les passages notés 3 viennent
+    # de l'affaire visée (un paragraphe recopié s'affiche sous sa version la plus récente, l'affaire visée est alors
+    # dans « aussi_dans »)
+    notes_3 = [b for b in res if b.scores.get("tri_ia") == 3]
+    assert notes_3 and res[0] is notes_3[0]
+    assert all(b.affaire == cible or any(cible in f for f in b.aussi_dans) for b in notes_3)
+    assert any(b.affaire == cible for b in notes_3)
     envoye = faux.contenus[0]
     assert "Demande : " + requete in envoye and "Affaire : " in envoye
     assert "DPGF" not in envoye and ".xlsx" not in envoye                 # jamais de prix, même pour une simple note

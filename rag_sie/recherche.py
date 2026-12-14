@@ -34,6 +34,7 @@ UNITE_RECLASSEMENT = 0.25
 N_TRI = 40   # tous les candidats : avec au plus 2 passages par affaire, les résultats affichés vont souvent puiser
              # au-delà du 30e candidat ; un passage que l'IA n'a pas vu ne doit pas finir derrière les hors-sujet.
 POIDS_RANG_TRI = 0.5
+POIDS_SIMILAIRES = (1.0, 0.5, 0.25)   # affaires similaires : poids des 3 meilleurs passages
 UNITE_TRI_IA = 0.1
 
 
@@ -156,7 +157,8 @@ class Recherche:
         return {"titres": s[0], "texte": s[1]} if s else None
 
     def affaires_similaires(self, description: str, filtre: Filtre, k: int = 5) -> list[dict]:
-        """Affaires passées les plus proches : somme des 3 meilleurs passages de chacune."""
+        """Affaires passées les plus proches : somme pondérée des 3 meilleurs passages de chacune (1, 1/2, 1/4).
+        Le meilleur passage compte le plus : à quelques passages moyens près, l'affaire qui répond le mieux reste en tête."""
         cands = self.candidats(description, filtre, 100)
         par_affaire: dict[str, list[BlocTrouve]] = {}
         for b in cands:
@@ -164,7 +166,7 @@ class Recherche:
         out = []
         for affaire, bl in par_affaire.items():
             bl.sort(key=lambda b: -b.score)
-            out.append({"affaire": affaire, "score": round(sum(b.score for b in bl[:3]), 5), "annee": bl[0].annee,
+            out.append({"affaire": affaire, "score": round(sum(b.score * p for b, p in zip(bl, POIDS_SIMILAIRES)), 5), "annee": bl[0].annee,
                         "type_ouvrage": bl[0].type_ouvrage, "activites": bl[0].activites, "passages": len(bl),
                         "exemple": {"fichier": bl[0].fichier, "page": bl[0].page, "titres": bl[0].chemin_titres}})
         return sorted(out, key=lambda x: -x["score"])[:k]
